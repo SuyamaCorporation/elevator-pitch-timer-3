@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>エレベーターピッチ タイマー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); }
+      70% { box-shadow: 0 0 0 20px rgba(239,68,68,0); }
+      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+    .danger-pulse { animation: pulse-ring 1s ease-out infinite; }
+    #timer-display {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+    }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+  <div class="max-w-2xl mx-auto px-4 py-8">
+    <header class="mb-6 text-center">
+      <h1 class="text-3xl font-bold text-indigo-400 mb-2">🗣️ エレベーターピッチ タイマー</h1>
+      <p class="text-gray-400 text-sm">60秒で伝える、毎日の練習ツール</p>
+    </header>
+
+    <!-- Mode selector -->
+    <div class="flex justify-center gap-3 mb-8" role="group" aria-label="タイマーモード選択">
+      <button class="mode-btn bg-indigo-600 text-white px-5 py-2 rounded-full text-sm font-semibold transition" data-seconds="60" aria-pressed="true">60秒</button>
+      <button class="mode-btn bg-gray-700 text-white px-5 py-2 rounded-full text-sm font-semibold transition" data-seconds="90" aria-pressed="false">90秒</button>
+      <button class="mode-btn bg-gray-700 text-white px-5 py-2 rounded-full text-sm font-semibold transition" data-seconds="180" aria-pressed="false">3分</button>
+    </div>
+
+    <!-- Timer display -->
+    <div class="flex flex-col items-center mb-8">
+      <div id="timer-circle"
+        class="w-48 h-48 rounded-full flex items-center justify-center bg-gray-900 border-4 border-indigo-600 mb-4 transition-colors duration-300"
+        role="timer" aria-live="polite" aria-atomic="true" aria-label="残り時間">
+        <span id="timer-display" class="text-6xl font-bold text-indigo-300">1:00</span>
+      </div>
+      <div id="progress-bar-wrapper" class="w-64 h-3 bg-gray-800 rounded-full overflow-hidden">
+        <div id="progress-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-1000" style="width:100%"></div>
+      </div>
+      <div id="status-text" class="mt-3 text-sm text-gray-400 h-5">準備完了</div>
+    </div>
+
+    <!-- Controls -->
+    <div class="flex justify-center gap-4 mb-8">
+      <button id="btn-start" class="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-xl text-lg font-semibold transition"
+        aria-label="スタート">
+        ▶ スタート
+      </button>
+      <button id="btn-reset" class="bg-gray-700 hover:bg-gray-600 text-white px-6 py-3 rounded-xl text-lg font-semibold transition"
+        aria-label="リセット">
+        ↺ リセット
+      </button>
+    </div>
+
+    <!-- Practice count -->
+    <div class="flex justify-center items-center gap-6 mb-8">
+      <div class="text-center bg-gray-900 rounded-xl px-6 py-3 border border-gray-800">
+        <div class="text-xs text-gray-500 mb-1">本日の練習回数</div>
+        <div id="today-count" class="text-3xl font-bold text-indigo-300">0</div>
+      </div>
+      <div class="text-center bg-gray-900 rounded-xl px-6 py-3 border border-gray-800">
+        <div class="text-xs text-gray-500 mb-1">累計練習回数</div>
+        <div id="total-count" class="text-3xl font-bold text-gray-300">0</div>
+      </div>
+      <button id="btn-reset-count" class="text-xs text-gray-600 hover:text-gray-400 underline" aria-label="本日の練習回数をリセット">リセット</button>
+    </div>
+
+    <!-- Script area -->
+    <div class="bg-gray-900 rounded-2xl p-6 mb-6 border border-gray-800">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-lg font-semibold text-indigo-300">スクリプト</h2>
+        <div class="flex gap-2">
+          <select id="script-select" class="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-sm text-gray-200 focus:outline-none focus:border-indigo-500"
+            aria-label="保存済みスクリプトを選択">
+            <option value="">— 保存済み —</option>
+          </select>
+          <button id="btn-save-script" class="bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-1 rounded text-sm transition"
+            aria-label="スクリプトを保存">保存</button>
+          <button id="btn-delete-script" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1 rounded text-sm transition"
+            aria-label="選択したスクリプトを削除">削除</button>
+        </div>
+      </div>
+      <div class="mb-2">
+        <input id="script-title" type="text" placeholder="タイトル（例: プロダクト紹介 v2）"
+          class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white mb-2 focus:outline-none focus:border-indigo-500"
+          aria-label="スクリプトタイトル">
+      </div>
+      <textarea id="script-body" rows="6" placeholder="ここにピッチスクリプトを入力…（読み上げ参照用）"
+        class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white resize-y focus:outline-none focus:border-indigo-500"
+        aria-label="スクリプト本文"></textarea>
+      <div class="text-xs text-gray-600 mt-1">最大10件保存できます</div>
+    </div>
+
+    <!-- History (last 5) -->
+    <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+      <h2 class="text-lg font-semibold text-indigo-300 mb-3">練習履歴（直近5件）</h2>
+      <ul id="history-list" class="text-sm text-gray-400 space-y-1" role="list" aria-label="練習履歴"></ul>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'app-factory-elevator-pitch-timer-v1';
+
+    // --- State ---
+    let totalSeconds = 60;
+    let remaining = 60;
+    let timerInterval = null;
+    let running = false;
+    let state = loadState();
+
+    // --- DOM ---
+    const timerDisplay = document.getElementById('timer-display');
+    const timerCircle = document.getElementById('timer-circle');
+    const progressBar = document.getElementById('progress-bar');
+    const statusText = document.getElementById('status-text');
+    const btnStart = document.getElementById('btn-start');
+    const btnReset = document.getElementById('btn-reset');
+    const todayCountEl = document.getElementById('today-count');
+    const totalCountEl = document.getElementById('total-count');
+    const scriptSelect = document.getElementById('script-select');
+    const scriptTitle = document.getElementById('script-title');
+    const scriptBody = document.getElementById('script-body');
+    const historyList = document.getElementById('history-list');
+
+    // --- Timer ---
+    function formatTime(secs) {
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      return m + ':' + String(s).padStart(2, '0');
+    }
+
+    function updateDisplay() {
+      timerDisplay.textContent = formatTime(remaining);
+      timerDisplay.setAttribute('aria-label', `残り ${remaining} 秒`);
+      const pct = (remaining / totalSeconds) * 100;
+      progressBar.style.width = pct + '%';
+
+      // Color states
+      timerCircle.classList.remove('border-indigo-600', 'border-yellow-500', 'border-red-600', 'danger-pulse');
+      progressBar.classList.remove('bg-indigo-500', 'bg-yellow-500', 'bg-red-500');
+      timerDisplay.classList.remove('text-indigo-300', 'text-yellow-300', 'text-red-300');
+
+      if (remaining <= 10) {
+        timerCircle.classList.add('border-red-600', 'danger-pulse');
+        progressBar.classList.add('bg-red-500');
+        timerDisplay.classList.add('text-red-300');
+        statusText.textContent = '⚠️ あと ' + remaining + ' 秒！';
+      } else if (remaining <= 15) {
+        timerCircle.classList.add('border-yellow-500');
+        progressBar.classList.add('bg-yellow-500');
+        timerDisplay.classList.add('text-yellow-300');
+        statusText.textContent = '⚡ まもなく終了';
+      } else {
+        timerCircle.classList.add('border-indigo-600');
+        progressBar.classList.add('bg-indigo-500');
+        timerDisplay.classList.add('text-indigo-300');
+        statusText.textContent = running ? '練習中…' : '準備完了';
+      }
+    }
+
+    function playBeep(done) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = done ? 880 : 660;
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (done ? 0.8 : 0.3));
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + (done ? 0.8 : 0.3));
+        if (done) {
+          const osc2 = ctx.createOscillator();
+          const g2 = ctx.createGain();
+          osc2.connect(g2); g2.connect(ctx.destination);
+          osc2.type = 'sine';
+          osc2.frequency.value = 1100;
+          g2.gain.setValueAtTime(0.3, ctx.currentTime + 0.4);
+          g2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
+          osc2.start(ctx.currentTime + 0.4);
+          osc2.stop(ctx.currentTime + 1.2);
+        }
+      } catch (e) {}
+    }
+
+    function onFinish() {
+      running = false;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      btnStart.textContent = '▶ スタート';
+      statusText.textContent = '✅ 完了！';
+      playBeep(true);
+      recordPractice();
+    }
+
+    function startTimer() {
+      if (running) {
+        // Pause
+        clearInterval(timerInterval);
+        timerInterval = null;
+        running = false;
+        btnStart.textContent = '▶ スタート';
+        statusText.textContent = '一時停止中';
+        return;
+      }
+      if (remaining <= 0) return;
+      running = true;
+      btnStart.textContent = '⏸ 一時停止';
+      updateDisplay();
+      timerInterval = setInterval(() => {
+        remaining--;
+        updateDisplay();
+        if (remaining <= 0) onFinish();
+      }, 1000);
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      running = false;
+      remaining = totalSeconds;
+      btnStart.textContent = '▶ スタート';
+      statusText.textContent = '準備完了';
+      updateDisplay();
+    }
+
+    btnStart.addEventListener('click', startTimer);
+    btnReset.addEventListener('click', resetTimer);
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          b.classList.remove('bg-indigo-600');
+          b.classList.add('bg-gray-700');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        btn.classList.add('bg-indigo-600');
+        btn.classList.remove('bg-gray-700');
+        btn.setAttribute('aria-pressed', 'true');
+        totalSeconds = parseInt(btn.dataset.seconds);
+        resetTimer();
+      });
+    });
+
+    // --- Practice counting ---
+    function getToday() { return new Date().toISOString().slice(0, 10); }
+
+    function recordPractice() {
+      const today = getToday();
+      if (state.lastDate !== today) {
+        state.lastDate = today;
+        state.todayCount = 0;
+      }
+      state.todayCount++;
+      state.totalCount++;
+      state.history = state.history || [];
+      state.history.unshift({ date: new Date().toLocaleString('ja-JP'), seconds: totalSeconds });
+      if (state.history.length > 5) state.history = state.history.slice(0, 5);
+      saveState();
+      renderCounts();
+      renderHistory();
+    }
+
+    function renderCounts() {
+      const today = getToday();
+      if (state.lastDate !== today) { state.todayCount = 0; }
+      todayCountEl.textContent = state.todayCount || 0;
+      totalCountEl.textContent = state.totalCount || 0;
+    }
+
+    document.getElementById('btn-reset-count').addEventListener('click', () => {
+      state.todayCount = 0;
+      saveState();
+      renderCounts();
+    });
+
+    function renderHistory() {
+      historyList.innerHTML = '';
+      (state.history || []).forEach(h => {
+        const li = document.createElement('li');
+        li.textContent = `${h.date} — ${h.seconds}秒モード`;
+        historyList.appendChild(li);
+      });
+      if (!state.history || state.history.length === 0) {
+        const li = document.createElement('li');
+        li.textContent = 'まだ練習記録がありません';
+        historyList.appendChild(li);
+      }
+    }
+
+    // --- Scripts ---
+    function renderScriptSelect() {
+      scriptSelect.innerHTML = '<option value="">— 保存済み —</option>';
+      (state.scripts || []).forEach((s, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = s.title || `スクリプト ${i + 1}`;
+        scriptSelect.appendChild(opt);
+      });
+    }
+
+    scriptSelect.addEventListener('change', () => {
+      const idx = parseInt(scriptSelect.value);
+      if (isNaN(idx)) return;
+      const s = (state.scripts || [])[idx];
+      if (s) {
+        scriptTitle.value = s.title || '';
+        scriptBody.value = s.body || '';
+      }
+    });
+
+    document.getElementById('btn-save-script').addEventListener('click', () => {
+      state.scripts = state.scripts || [];
+      if (state.scripts.length >= 10) {
+        alert('スクリプトは最大10件まで保存できます。古いものを削除してください。');
+        return;
+      }
+      state.scripts.push({ title: scriptTitle.value || 'スクリプト', body: scriptBody.value });
+      saveState();
+      renderScriptSelect();
+    });
+
+    document.getElementById('btn-delete-script').addEventListener('click', () => {
+      const idx = parseInt(scriptSelect.value);
+      if (isNaN(idx)) return;
+      state.scripts.splice(idx, 1);
+      saveState();
+      renderScriptSelect();
+      scriptTitle.value = '';
+      scriptBody.value = '';
+    });
+
+    // --- Persistence ---
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) { return {}; }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // --- Init ---
+    renderCounts();
+    renderHistory();
+    renderScriptSelect();
+    updateDisplay();
+  </script>
+</body>
+</html>
